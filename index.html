@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GlucoTrack — Personal Glucose Journal</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   CSS VARIABLES & RESET
+   ============================================================ */
+:root {
+  --bg: #eaf4fb;
+  --surface: #ffffff;
+  --surface2: #f4f9fd;
+  --border: #d0e6f3;
+  --text: #1a1714;
+  --text-muted: #7a7068;
+  --text-light: #a89f94;
+  --accent: #c06b3a;
+  --accent-light: #f5e6d8;
+  --blue: #2a6fc0;
+  --blue-light: #ddeeff;
+  --green: #3a7c6b;
+  --green-light: #d8f0eb;
+  --danger: #c0392b;
+  --danger-light: #fde8e6;
+  --warning: #c07a2a;
+  --warning-light: #fdf0d8;
+  --success: #2d7a5a;
+  --success-light: #d8f0e6;
+  --purple: #6b5ea8;
+  --purple-light: #eae8f5;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 2px 12px rgba(26,23,20,0.07), 0 1px 3px rgba(26,23,20,0.05);
+  --shadow-lg: 0 8px 32px rgba(26,23,20,0.10), 0 2px 8px rgba(26,23,20,0.06);
+  --font-display: 'DM Serif Display', Georgia, serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-body); background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.6; min-height: 100vh; }
+
+/* ============================================================ LAYOUT ============================================================ */
+.app-header {
+  background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px;
+  position: sticky; top: 0; z-index: 100; display: flex; align-items: center;
+  justify-content: space-between; height: 64px; box-shadow: 0 1px 0 var(--border);
+}
+.app-logo { font-family: var(--font-display); font-size: 22px; color: var(--accent); letter-spacing: -0.3px; display: flex; align-items: center; gap: 8px; }
+.nav-tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: var(--radius-sm); }
+.nav-tab {
+  padding: 7px 14px; border-radius: 6px; border: none; background: transparent;
+  color: var(--text-muted); font-family: var(--font-body); font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all 0.18s; white-space: nowrap;
+}
+.nav-tab:hover { color: var(--text); background: var(--border); }
+.nav-tab.active { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
+.main-content { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ============================================================ CARDS ============================================================ */
+.card { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); padding: 24px; margin-bottom: 20px; }
+.card-title { font-family: var(--font-display); font-size: 19px; color: var(--text); margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+.card-title .icon { width: 32px; height: 32px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+
+/* ============================================================ FORM ============================================================ */
+.entry-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.entry-col { border-radius: var(--radius); border: 2px solid var(--border); padding: 20px; background: var(--surface2); }
+.entry-col.meal-col { border-color: #b8d8f0; }
+.entry-col.glucose-col { border-color: #f0c8b0; }
+.entry-col-title { font-family: var(--font-display); font-size: 17px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.col-badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; font-family: var(--font-body); }
+.col-badge.meal { background: var(--blue-light); color: var(--blue); }
+.col-badge.glucose { background: var(--accent-light); color: var(--accent); }
+
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: 1 / -1; }
+label { font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.3px; text-transform: uppercase; }
+
+input[type="text"], input[type="date"], input[type="time"], input[type="number"], select, textarea {
+  width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font-family: var(--font-body); font-size: 14px;
+  transition: border-color 0.18s, box-shadow 0.18s; outline: none; appearance: none; -webkit-appearance: none;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237a7068' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; cursor: pointer;
+}
+textarea { resize: vertical; min-height: 60px; }
+
+.conversion-display {
+  display: flex; align-items: center; padding: 10px 14px; background: var(--accent-light);
+  border-radius: var(--radius-sm); font-size: 13px; color: var(--accent); font-weight: 600; min-height: 42px;
+}
+.toggle-group { display: flex; border: 1.5px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.toggle-btn {
+  flex: 1; padding: 9px 6px; border: none; background: var(--surface); color: var(--text-muted);
+  font-family: var(--font-body); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.18s; text-align: center;
+}
+.toggle-btn:not(:last-child) { border-right: 1px solid var(--border); }
+.toggle-btn.active.before { background: var(--purple-light); color: var(--purple); }
+.toggle-btn.active.after  { background: var(--accent-light);  color: var(--accent);  }
+.toggle-btn.active.fasting{ background: var(--blue-light);    color: var(--blue);    }
+
+.col-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+
+/* ============================================================ BUTTONS ============================================================ */
+.btn {
+  padding: 10px 20px; border-radius: var(--radius-sm); border: none; font-family: var(--font-body);
+  font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.18s; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn-primary   { background: var(--accent); color: white; }
+.btn-primary:hover { background: #a85a2e; transform: translateY(-1px); }
+.btn-blue      { background: var(--blue); color: white; }
+.btn-blue:hover { background: #215aaa; transform: translateY(-1px); }
+.btn-secondary { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+.btn-secondary:hover { background: var(--bg); }
+.btn-danger    { background: var(--danger-light); color: var(--danger); border: 1.5px solid #f5b8b3; }
+.btn-danger:hover { background: var(--danger); color: white; }
+.btn-reset     { background: var(--danger); color: white; border: none; }
+.btn-reset:hover { background: #a02320; }
+.btn-sm  { padding: 6px 12px; font-size: 13px; }
+.btn-icon{ padding: 7px; }
+
+/* ============================================================ BADGES & TAGS ============================================================ */
+.badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.badge-before  { background: var(--purple-light); color: var(--purple); }
+.badge-after   { background: var(--accent-light);  color: var(--accent);  }
+.badge-high    { background: var(--danger-light);  color: var(--danger);  }
+.badge-low     { background: var(--warning-light); color: var(--warning); }
+.badge-normal  { background: var(--success-light); color: var(--success); }
+
+.xref-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; background: var(--green-light); color: var(--green); border-radius: 6px; font-size: 11px; font-weight: 600; border: 1px solid #b0ddd4; }
+.xref-tag.unlinked { background: var(--surface2); color: var(--text-light); border-color: var(--border); }
+
+.spike-badge { display: inline-flex; align-items: center; gap: 3px; background: var(--warning-light); color: var(--warning); padding: 3px 9px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+.spike-badge.high { background: var(--danger-light);  color: var(--danger);  }
+.spike-badge.good { background: var(--success-light); color: var(--success); }
+
+/* ============================================================ LOG ============================================================ */
+.filter-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.log-section { margin-bottom: 28px; }
+.log-day-header {
+  font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;
+  letter-spacing: 0.6px; padding: 4px 0 10px; border-bottom: 1px solid var(--border);
+  margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+}
+.meal-log-card    { background: var(--blue-light);  border: 1px solid #b8d8f0; border-radius: var(--radius); padding: 14px 16px; }
+.glucose-log-card { background: var(--accent-light); border: 1px solid #f0c8b0; border-radius: var(--radius); padding: 14px 16px; }
+.log-card-header  { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
+.log-card-time    { font-size: 16px; font-weight: 700; color: var(--text); }
+.log-card-actions { display: flex; gap: 4px; margin-top: 8px; justify-content: flex-end; }
+
+/* ============================================================ DASHBOARD ============================================================ */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; text-align: center; }
+.stat-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; }
+.stat-value { font-family: var(--font-display); font-size: 26px; line-height: 1.1; color: var(--text); }
+.stat-sub   { font-size: 12px; color: var(--text-light); margin-top: 2px; }
+.stat-card.accent-card { background: var(--accent); border-color: var(--accent); }
+.stat-card.accent-card .stat-label, .stat-card.accent-card .stat-sub { color: rgba(255,255,255,0.75); }
+.stat-card.accent-card .stat-value { color: white; }
+.stat-card.blue-card { background: var(--blue); border-color: var(--blue); }
+.stat-card.blue-card .stat-label, .stat-card.blue-card .stat-sub { color: rgba(255,255,255,0.75); }
+.stat-card.blue-card .stat-value { color: white; }
+
+/* ============================================================ CHARTS ============================================================ */
+.chart-wrap canvas { width: 100% !important; height: auto; display: block; border-radius: var(--radius-sm); }
+.chart-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--text-muted); }
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+/* ============================================================ INSIGHTS ============================================================ */
+.insight-list { display: flex; flex-direction: column; gap: 10px; }
+.insight-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.5; }
+.insight-item.positive { background: var(--success-light); color: #1c5c3f; }
+.insight-item.neutral  { background: var(--surface2); color: var(--text-muted); border: 1px solid var(--border); }
+.insight-item.caution  { background: var(--warning-light); color: #7a4f15; }
+.insight-item.info     { background: var(--purple-light); color: #4a3d7a; }
+.insight-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+/* ============================================================ PERFORMANCE ============================================================ */
+.performance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.perf-item { padding: 14px; border-radius: var(--radius-sm); background: var(--surface2); border: 1px solid var(--border); }
+.perf-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 4px; }
+.perf-value { font-size: 15px; font-weight: 600; color: var(--text); }
+.perf-bar-wrap { height: 5px; background: var(--border); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+.perf-bar { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+
+/* ============================================================ MODAL ============================================================ */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(26,23,20,0.5); z-index: 1000;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  backdrop-filter: blur(2px); opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal { background: var(--surface); border-radius: var(--radius); padding: 28px; width: 100%; max-width: 540px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); transform: translateY(10px); transition: transform 0.2s; }
+.modal-overlay.open .modal { transform: translateY(0); }
+.modal-title   { font-family: var(--font-display); font-size: 20px; margin-bottom: 20px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+/* ============================================================ MISC ============================================================ */
+.disclaimer { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); padding: 11px 16px; font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px; }
+.empty-state { text-align: center; padding: 40px 24px; color: var(--text-muted); }
+.empty-state .empty-icon { font-size: 36px; margin-bottom: 10px; opacity: 0.4; }
+.empty-state h3 { font-size: 15px; color: var(--text); margin-bottom: 5px; }
+.empty-state p  { font-size: 13px; }
+
+/* ============================================================ RESPONSIVE ============================================================ */
+@media (max-width: 700px) {
+  .entry-columns { grid-template-columns: 1fr; }
+  .nav-tab { padding: 7px 10px; font-size: 12px; }
+  .main-content { padding: 14px 12px 48px; }
+  .card { padding: 16px; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .byline { display: none; }
+}
+@media print {
+  .app-header, .nav-tabs, .log-card-actions, .filter-bar .btn { display: none !important; }
+  .tab-panel { display: block !important; }
+  body { background: white; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================ HEADER ============================================================ -->
+<header class="app-header">
+  <div class="app-logo">
+    <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+      <circle cx="13" cy="13" r="12" fill="#f5e6d8"/>
+      <path d="M13 6v7l4 2.5" stroke="#c06b3a" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="13" cy="13" r="3" fill="#c06b3a"/>
+    </svg>
+    <span>GlucoTrack <span class="byline" style="font-family:var(--font-body);font-size:12px;font-weight:400;color:var(--text-muted)">by Plainly Works</span></span>
+  </div>
+  <nav class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('dashboard')">📊 Dashboard</button>
+    <button class="nav-tab" onclick="switchTab('add')">➕ Add Entry</button>
+    <button class="nav-tab" onclick="switchTab('log')">📋 Log</button>
+  </nav>
+</header>
+
+<main class="main-content">
+
+  <div class="disclaimer">
+    ⚕️ <strong>Medical Disclaimer:</strong> This app is for personal tracking only and does not replace professional medical advice. Always consult your healthcare provider for medical decisions.
+  </div>
+
+  <!-- ============================================================ TAB 1: DASHBOARD ============================================================ -->
+  <div id="tab-dashboard" class="tab-panel active">
+
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:20px">
+      <label style="font-weight:600">📅 Viewing:</label>
+      <input type="date" id="dashDate" onchange="renderDashboard()" style="max-width:180px">
+      <button class="btn btn-secondary btn-sm" onclick="setDashToday()">Today</button>
+      <button class="btn btn-secondary btn-sm" onclick="navigateDay(-1)">← Prev</button>
+      <button class="btn btn-secondary btn-sm" onclick="navigateDay(1)">Next →</button>
+    </div>
+
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+      <div class="card" style="margin:0">
+        <div class="card-title" style="font-size:15px;margin-bottom:12px"><div class="icon" style="background:var(--accent-light)">📈</div> Glucose Trend</div>
+        <div style="height:160px"><canvas id="trendChart" height="160"></canvas></div>
+        <div class="chart-legend" id="trendLegend"></div>
+      </div>
+      <div class="card" style="margin:0">
+        <div class="card-title" style="font-size:15px;margin-bottom:12px"><div class="icon" style="background:var(--warning-light)">⚡</div> Meal Spikes</div>
+        <div style="height:160px"><canvas id="spikeChart" height="160"></canvas></div>
+        <div class="chart-legend" id="spikeLegend"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon" style="background:var(--green-light)">🔗</div> Cross-Reference Summary</div>
+      <div id="xrefSummary"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon" style="background:var(--purple-light)">💡</div> Daily Insights</div>
+      <div class="insight-list" id="insightList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><div class="icon" style="background:var(--success-light)">🏃</div> Daily Body Performance Summary</div>
+      <div class="performance-grid" id="performanceGrid"></div>
+    </div>
+
+  </div>
+
+  <!-- ============================================================ TAB 2: ADD ENTRY ============================================================ -->
+  <div id="tab-add" class="tab-panel">
+
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:13px;color:var(--text-muted);line-height:1.6">
+        💡 <strong>How it works:</strong> Log your <span style="color:var(--blue);font-weight:600">Meals</span> and <span style="color:var(--accent);font-weight:600">Glucose Readings</span> separately. The app automatically cross-references them by date and time — readings within 30 min before or 2 hours after a meal are linked to calculate spikes, identify meal responses, and generate insights.
+      </div>
+    </div>
+
+    <div class="entry-columns">
+
+      <!-- MEAL FORM -->
+      <div class="entry-col meal-col">
+        <div class="entry-col-title">🍽️ Meal Entry <span class="col-badge meal">Meal Log</span></div>
+        <div class="form-grid">
+          <div class="form-group"><label>Date *</label><input type="date" id="mDate"></div>
+          <div class="form-group"><label>Time *</label><input type="time" id="mTime"></div>
+          <div class="form-group full"><label>Meal Category</label>
+            <select id="mCat">
+              <option value="Breakfast">Breakfast</option>
+              <option value="Lunch">Lunch</option>
+              <option value="Dinner">Dinner</option>
+              <option value="Snack">Snack</option>
+              <option value="Custom">Custom / Other</option>
+            </select>
+          </div>
+          <div class="form-group full"><label>What Did You Eat? *</label><input type="text" id="mFood" placeholder="e.g. Oats with blueberries, 2 eggs…"></div>
+          <div class="form-group full"><label>Exercise Done</label><input type="text" id="mExercise" placeholder="e.g. 30 min walk, yoga…"></div>
+          <div class="form-group full"><label>Notes</label><textarea id="mNotes" placeholder="Stress, sleep, medication…"></textarea></div>
+        </div>
+        <div class="col-actions">
+          <button class="btn btn-secondary btn-sm" onclick="resetMealForm()">Clear</button>
+          <button class="btn btn-blue btn-sm" onclick="saveMeal()">🍽️ Save Meal</button>
+        </div>
+        <input type="hidden" id="mEditId">
+      </div>
+
+      <!-- GLUCOSE FORM -->
+      <div class="entry-col glucose-col">
+        <div class="entry-col-title">🩸 Glucose Reading <span class="col-badge glucose">Glucose Log</span></div>
+        <div class="form-grid">
+          <div class="form-group"><label>Date *</label><input type="date" id="gDate"></div>
+          <div class="form-group"><label>Time *</label><input type="time" id="gTime"></div>
+          <div class="form-group"><label>Glucose (mmol/L) *</label><input type="number" id="gMmol" placeholder="e.g. 6.2" step="0.1" min="1" max="30" oninput="updateGlucoseConversion()"></div>
+          <div class="form-group"><label>Converted (mg/dL)</label><div class="conversion-display" id="gConversionDisplay">— enter mmol/L</div></div>
+          <div class="form-group full">
+            <label>Timing Context</label>
+            <div class="toggle-group">
+              <button class="toggle-btn before active" id="gToggleBefore"  onclick="setGlucoseTiming('before')">Before Meal</button>
+              <button class="toggle-btn after"         id="gToggleAfter"   onclick="setGlucoseTiming('after')">After Meal</button>
+              <button class="toggle-btn"               id="gToggleFasting" onclick="setGlucoseTiming('fasting')">Fasting</button>
+            </div>
+            <input type="hidden" id="gTiming" value="before">
+          </div>
+          <div class="form-group full"><label>Notes</label><textarea id="gNotes" placeholder="Any context for this reading…"></textarea></div>
+        </div>
+        <div class="col-actions">
+          <button class="btn btn-secondary btn-sm" onclick="resetGlucoseForm()">Clear</button>
+          <button class="btn btn-primary btn-sm" onclick="saveGlucose()">🩸 Save Reading</button>
+        </div>
+        <input type="hidden" id="gEditId">
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============================================================ TAB 3: LOG ============================================================ -->
+  <div id="tab-log" class="tab-panel">
+    <div class="card">
+      <div class="card-title"><div class="icon" style="background:var(--surface2);border:1px solid var(--border)">📋</div>Full Log</div>
+      <div class="filter-bar">
+        <input type="date" id="filterDate" onchange="renderLog()" style="max-width:170px">
+        <button class="btn btn-secondary btn-sm" onclick="clearLogFilter()">All Entries</button>
+        <div style="flex:1"></div>
+        <button class="btn btn-secondary btn-sm" onclick="exportCSV()">⬇ CSV</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportPDF()">📄 PDF</button>
+        <button class="btn btn-danger btn-sm"    onclick="confirmClearAll()">🗑 Clear All</button>
+        <button class="btn btn-reset btn-sm"     onclick="confirmResetAll()">↺ Reset All</button>
+      </div>
+      <div id="logContainer"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ============================================================ MODALS ============================================================ -->
+
+<!-- Edit Meal Modal -->
+<div class="modal-overlay" id="editMealModal">
+  <div class="modal">
+    <div class="modal-title">✏️ Edit Meal Entry</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Date</label><input type="date" id="emDate"></div>
+      <div class="form-group"><label>Time</label><input type="time" id="emTime"></div>
+      <div class="form-group full"><label>Meal Category</label>
+        <select id="emCat">
+          <option value="Breakfast">Breakfast</option><option value="Lunch">Lunch</option>
+          <option value="Dinner">Dinner</option><option value="Snack">Snack</option><option value="Custom">Custom / Other</option>
+        </select>
+      </div>
+      <div class="form-group full"><label>Food Eaten</label><input type="text" id="emFood"></div>
+      <div class="form-group full"><label>Exercise</label><input type="text" id="emExercise"></div>
+      <div class="form-group full"><label>Notes</label><textarea id="emNotes"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('editMealModal')">Cancel</button>
+      <button class="btn btn-blue" onclick="saveEditMeal()">Save Meal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Glucose Modal -->
+<div class="modal-overlay" id="editGlucoseModal">
+  <div class="modal">
+    <div class="modal-title">✏️ Edit Glucose Reading</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Date</label><input type="date" id="egDate"></div>
+      <div class="form-group"><label>Time</label><input type="time" id="egTime"></div>
+      <div class="form-group"><label>Glucose (mmol/L)</label><input type="number" id="egMmol" step="0.1" oninput="updateEditGlucoseConversion()"></div>
+      <div class="form-group"><label>Converted (mg/dL)</label><div class="conversion-display" id="egConversionDisplay">—</div></div>
+      <div class="form-group full">
+        <label>Timing</label>
+        <div class="toggle-group">
+          <button class="toggle-btn before" id="egToggleBefore"  onclick="setEditGlucoseTiming('before')">Before Meal</button>
+          <button class="toggle-btn after"  id="egToggleAfter"   onclick="setEditGlucoseTiming('after')">After Meal</button>
+          <button class="toggle-btn"        id="egToggleFasting" onclick="setEditGlucoseTiming('fasting')">Fasting</button>
+        </div>
+        <input type="hidden" id="egTiming" value="before">
+      </div>
+      <div class="form-group full"><label>Notes</label><textarea id="egNotes"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('editGlucoseModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEditGlucose()">Save Reading</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ JAVASCRIPT ============================================================ -->
+<script>
+
+/* ---- STORAGE KEYS ---- */
+const MEAL_KEY    = 'glucotrack_meals';
+const GLUCOSE_KEY = 'glucotrack_glucose';
+
+/* ---- THRESHOLDS ---- */
+const HIGH_MMOL          = 10.0;
+const LOW_MMOL           = 3.9;
+const HIGH_SPIKE         = 3.0;
+const TARGET_MMOL        = 5.6;
+const XREF_BEFORE_WINDOW = 30;   // minutes before meal to match a "before" reading
+const XREF_AFTER_WINDOW  = 120;  // minutes after meal to match an "after" reading
+
+/* ---- STATE ---- */
+let meals            = [];
+let glucoses         = [];
+let editingMealId    = null;
+let editingGlucoseId = null;
+
+/* ============================================================
+   UTILITIES
+   ============================================================ */
+const mmolToMgdl = v  => Math.round(parseFloat(v) * 18);
+const uid        = () => Date.now().toString(36) + Math.random().toString(36).substr(2,5);
+const today      = () => new Date().toISOString().slice(0,10);
+const nowTime    = () => new Date().toTimeString().slice(0,5);
+const timeToMins = t  => { const [h,m]=t.split(':').map(Number); return h*60+m; };
+const formatDate = d  => { if(!d) return ''; const [y,m,day]=d.split('-'); return `${day}/${m}/${y}`; };
+
+function glucoseLevel(mmol) {
+  if (mmol < LOW_MMOL)  return { label:'Low',    cls:'badge-low'    };
+  if (mmol > HIGH_MMOL) return { label:'High',   cls:'badge-high'   };
+  return                       { label:'Normal', cls:'badge-normal' };
+}
+
+function estimateA1C(avgMgdl) {
+  const a1c  = ((parseFloat(avgMgdl) + 46.7) / 28.7).toFixed(1);
+  const ifcc = ((parseFloat(a1c) - 2.15) * 10.929).toFixed(0);
+  return { a1c, ifcc };
+}
+
+/* ============================================================
+   DATA PERSISTENCE
+   ============================================================ */
+function loadData() {
+  meals    = JSON.parse(localStorage.getItem(MEAL_KEY)    || '[]');
+  glucoses = JSON.parse(localStorage.getItem(GLUCOSE_KEY) || '[]');
+}
+
+function saveData() {
+  localStorage.setItem(MEAL_KEY,    JSON.stringify(meals));
+  localStorage.setItem(GLUCOSE_KEY, JSON.stringify(glucoses));
+}
+
+/* ============================================================
+   CROSS-REFERENCE ENGINE
+   Links glucose readings to meals by date + time proximity.
+   Before: glucose taken up to XREF_BEFORE_WINDOW min before meal time.
+   After:  glucose taken 15–XREF_AFTER_WINDOW min after meal time.
+   ============================================================ */
+function findGlucoseForMeal(meal, dayGlucoses) {
+  const mMins = timeToMins(meal.time);
+  let before = null, after = null;
+  let bestBeforeDiff = Infinity, bestAfterDiff = Infinity;
+
+  dayGlucoses.forEach(g => {
+    const gMins = timeToMins(g.time);
+    const diff  = gMins - mMins; // positive = glucose is after meal
+
+    // Before window: reading taken up to XREF_BEFORE_WINDOW min before meal
+    if (diff >= -XREF_BEFORE_WINDOW && diff <= 5) {
+      if (Math.abs(diff) < bestBeforeDiff) { bestBeforeDiff = Math.abs(diff); before = g; }
+    }
+    // After window: reading taken 15 to XREF_AFTER_WINDOW min after meal start
+    if (diff >= 15 && diff <= XREF_AFTER_WINDOW) {
+      if (diff < bestAfterDiff) { bestAfterDiff = diff; after = g; }
+    }
+  });
+
+  let spike = null;
+  if (before && after) {
+    const spikeMmol = parseFloat((parseFloat(after.mmol) - parseFloat(before.mmol)).toFixed(1));
+    const spikeMgdl = mmolToMgdl(after.mmol) - mmolToMgdl(before.mmol);
+    spike = { spikeMmol, spikeMgdl };
+  }
+  return { before, after, spike };
+}
+
+function findMealForGlucose(glucose, dayMeals) {
+  const gMins = timeToMins(glucose.time);
+  let nearest = null, nearestDiff = Infinity, relation = null;
+
+  dayMeals.forEach(m => {
+    const mMins = timeToMins(m.time);
+    const diff  = gMins - mMins;
+
+    if (diff >= -XREF_BEFORE_WINDOW && diff <= 5) {
+      if (Math.abs(diff) < nearestDiff) { nearestDiff = Math.abs(diff); nearest = m; relation = 'before'; }
+    } else if (diff >= 15 && diff <= XREF_AFTER_WINDOW) {
+      if (diff < nearestDiff) { nearestDiff = diff; nearest = m; relation = 'after'; }
+    }
+  });
+  return { meal: nearest, relation };
+}
+
+function getDayCrossRef(date) {
+  const dayMeals    = meals.filter(m => m.date === date);
+  const dayGlucoses = glucoses.filter(g => g.date === date);
+  return dayMeals.map(meal => {
+    const { before, after, spike } = findGlucoseForMeal(meal, dayGlucoses);
+    return { meal, before, after, spike };
+  });
+}
+
+/* ============================================================
+   FORM — GLUCOSE CONVERSION
+   ============================================================ */
+function updateGlucoseConversion() {
+  const val = parseFloat(document.getElementById('gMmol').value);
+  document.getElementById('gConversionDisplay').textContent =
+    (isNaN(val) || val <= 0) ? '— enter mmol/L' : `≈ ${mmolToMgdl(val)} mg/dL`;
+}
+
+function updateEditGlucoseConversion() {
+  const val = parseFloat(document.getElementById('egMmol').value);
+  document.getElementById('egConversionDisplay').textContent =
+    (isNaN(val) || val <= 0) ? '—' : `≈ ${mmolToMgdl(val)} mg/dL`;
+}
+
+/* ---- Timing toggle helpers ---- */
+function setGlucoseTiming(timing) {
+  document.getElementById('gTiming').value = timing;
+  ['before','after','fasting'].forEach(t => {
+    const id  = 'gToggle' + t[0].toUpperCase() + t.slice(1);
+    const btn = document.getElementById(id);
+    btn.classList.remove('active','before','after','fasting');
+    if (t === timing) { btn.classList.add('active', t); }
+  });
+}
+
+function setEditGlucoseTiming(timing) {
+  document.getElementById('egTiming').value = timing;
+  ['before','after','fasting'].forEach(t => {
+    const id  = 'egToggle' + t[0].toUpperCase() + t.slice(1);
+    const btn = document.getElementById(id);
+    btn.classList.remove('active','before','after','fasting');
+    if (t === timing) { btn.classList.add('active', t); }
+  });
+}
+
+/* ============================================================
+   SAVE — MEAL
+   ============================================================ */
+function resetMealForm() {
+  ['mDate','mTime','mFood','mExercise','mNotes'].forEach(id => {
+    document.getElementById(id).value = id==='mDate' ? today() : id==='mTime' ? nowTime() : '';
+  });
+  document.getElementById('mCat').value    = 'Breakfast';
+  document.getElementById('mEditId').value = '';
+}
+
+function saveMeal() {
+  const date = document.getElementById('mDate').value;
+  const time = document.getElementById('mTime').value;
+  const food = document.getElementById('mFood').value.trim();
+  if (!date || !time || !food) { alert('Please enter date, time, and what you ate.'); return; }
+
+  meals.push({
+    id: uid(), date, time,
+    cat:      document.getElementById('mCat').value,
+    food,
+    exercise: document.getElementById('mExercise').value.trim(),
+    notes:    document.getElementById('mNotes').value.trim(),
+    createdAt: Date.now()
+  });
+  meals.sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+  saveData(); resetMealForm(); renderAll(); showToast('🍽️ Meal saved!');
+}
+
+/* ============================================================
+   SAVE — GLUCOSE
+   ============================================================ */
+function resetGlucoseForm() {
+  document.getElementById('gDate').value  = today();
+  document.getElementById('gTime').value  = nowTime();
+  document.getElementById('gMmol').value  = '';
+  document.getElementById('gNotes').value = '';
+  document.getElementById('gConversionDisplay').textContent = '— enter mmol/L';
+  setGlucoseTiming('before');
+  document.getElementById('gEditId').value = '';
+}
+
+function saveGlucose() {
+  const date = document.getElementById('gDate').value;
+  const time = document.getElementById('gTime').value;
+  const mmol = parseFloat(document.getElementById('gMmol').value);
+  if (!date || !time || isNaN(mmol) || mmol <= 0) { alert('Please enter date, time, and a valid glucose reading.'); return; }
+
+  glucoses.push({
+    id: uid(), date, time,
+    mmol:   mmol.toFixed(1),
+    mgdl:   mmolToMgdl(mmol),
+    timing: document.getElementById('gTiming').value,
+    notes:  document.getElementById('gNotes').value.trim(),
+    createdAt: Date.now()
+  });
+  glucoses.sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+  saveData(); resetGlucoseForm(); renderAll(); showToast('🩸 Reading saved!');
+}
+
+/* ============================================================
+   EDIT / DELETE — MEALS
+   ============================================================ */
+function editMeal(id) {
+  const m = meals.find(m => m.id === id); if (!m) return;
+  editingMealId = id;
+  document.getElementById('emDate').value     = m.date;
+  document.getElementById('emTime').value     = m.time;
+  document.getElementById('emCat').value      = m.cat;
+  document.getElementById('emFood').value     = m.food;
+  document.getElementById('emExercise').value = m.exercise || '';
+  document.getElementById('emNotes').value    = m.notes    || '';
+  document.getElementById('editMealModal').classList.add('open');
+}
+
+function saveEditMeal() {
+  const m = meals.find(m => m.id === editingMealId); if (!m) return;
+  m.date     = document.getElementById('emDate').value;
+  m.time     = document.getElementById('emTime').value;
+  m.cat      = document.getElementById('emCat').value;
+  m.food     = document.getElementById('emFood').value.trim();
+  m.exercise = document.getElementById('emExercise').value.trim();
+  m.notes    = document.getElementById('emNotes').value.trim();
+  meals.sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+  saveData(); closeModal('editMealModal'); renderAll();
+}
+
+function deleteMeal(id) {
+  if (!confirm('Delete this meal entry?')) return;
+  meals = meals.filter(m => m.id !== id);
+  saveData(); renderAll();
+}
+
+/* ============================================================
+   EDIT / DELETE — GLUCOSE
+   ============================================================ */
+function editGlucose(id) {
+  const g = glucoses.find(g => g.id === id); if (!g) return;
+  editingGlucoseId = id;
+  document.getElementById('egDate').value  = g.date;
+  document.getElementById('egTime').value  = g.time;
+  document.getElementById('egMmol').value  = g.mmol;
+  document.getElementById('egNotes').value = g.notes || '';
+  setEditGlucoseTiming(g.timing || 'before');
+  updateEditGlucoseConversion();
+  document.getElementById('editGlucoseModal').classList.add('open');
+}
+
+function saveEditGlucose() {
+  const g = glucoses.find(g => g.id === editingGlucoseId); if (!g) return;
+  const mmol = parseFloat(document.getElementById('egMmol').value);
+  if (isNaN(mmol)) { alert('Enter valid mmol/L'); return; }
+  g.date   = document.getElementById('egDate').value;
+  g.time   = document.getElementById('egTime').value;
+  g.mmol   = mmol.toFixed(1);
+  g.mgdl   = mmolToMgdl(mmol);
+  g.timing = document.getElementById('egTiming').value;
+  g.notes  = document.getElementById('egNotes').value.trim();
+  glucoses.sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+  saveData(); closeModal('editGlucoseModal'); renderAll();
+}
+
+function deleteGlucose(id) {
+  if (!confirm('Delete this glucose reading?')) return;
+  glucoses = glucoses.filter(g => g.id !== id);
+  saveData(); renderAll();
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  editingMealId = null; editingGlucoseId = null;
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+function showToast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'toast';
+    t.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1a1714;color:white;padding:10px 20px;border-radius:50px;font-size:14px;font-weight:500;z-index:9999;opacity:0;transition:opacity 0.2s;pointer-events:none;font-family:var(--font-body)';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg; t.style.opacity = '1';
+  clearTimeout(t._timer); t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2200);
+}
+
+/* ============================================================
+   TAB NAVIGATION
+   ============================================================ */
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  document.querySelectorAll('.nav-tab')[['dashboard','add','log'].indexOf(tab)]?.classList.add('active');
+  if (tab === 'dashboard') renderDashboard();
+  if (tab === 'log')       renderLog();
+}
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+function setDashToday() { document.getElementById('dashDate').value = today(); renderDashboard(); }
+
+function navigateDay(offset) {
+  const cur = document.getElementById('dashDate').value || today();
+  const d = new Date(cur); d.setDate(d.getDate() + offset);
+  document.getElementById('dashDate').value = d.toISOString().slice(0,10);
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const date       = document.getElementById('dashDate').value || today();
+  const dayMeals   = meals.filter(m => m.date === date).sort((a,b) => a.time.localeCompare(b.time));
+  const dayGlucose = glucoses.filter(g => g.date === date).sort((a,b) => a.time.localeCompare(b.time));
+  const xrefs      = getDayCrossRef(date);
+
+  renderStats(date, dayMeals, dayGlucose, xrefs);
+  renderCharts(dayGlucose, xrefs);
+  renderXrefSummary(xrefs, dayGlucose, dayMeals);
+  renderInsights(dayMeals, dayGlucose, xrefs);
+  renderPerformance(dayMeals, dayGlucose, xrefs);
+}
+
+/* ---- STATS ---- */
+function renderStats(date, dayMeals, dayGlucose, xrefs) {
+  const el = document.getElementById('statsGrid');
+  if (dayGlucose.length === 0 && dayMeals.length === 0) {
+    el.innerHTML = `<div class="stat-card" style="grid-column:1/-1"><div class="stat-label">No Data</div><div class="stat-value" style="font-size:18px;font-family:var(--font-body)">No entries for ${formatDate(date)}</div></div>`;
+    return;
+  }
+
+  let html = '';
+  if (dayGlucose.length > 0) {
+    const mmols   = dayGlucose.map(g => parseFloat(g.mmol));
+    const avg     = mmols.reduce((a,b)=>a+b,0)/mmols.length;
+    const avgMgdl = mmolToMgdl(avg);
+    const { a1c, ifcc } = estimateA1C(avgMgdl);
+    const highest = Math.max(...mmols), lowest = Math.min(...mmols);
+    html += `
+      <div class="stat-card accent-card"><div class="stat-label">Avg Glucose</div><div class="stat-value">${avg.toFixed(1)}</div><div class="stat-sub">mmol/L · ${avgMgdl} mg/dL</div></div>
+      <div class="stat-card"><div class="stat-label">Est. HbA1c</div><div class="stat-value">${a1c}%</div><div class="stat-sub">${ifcc} mmol/mol</div></div>
+      <div class="stat-card"><div class="stat-label">Highest</div><div class="stat-value" style="color:${highest>HIGH_MMOL?'var(--danger)':'var(--text)'}">${highest.toFixed(1)}</div><div class="stat-sub">mmol/L</div></div>
+      <div class="stat-card"><div class="stat-label">Lowest</div><div class="stat-value" style="color:${lowest<LOW_MMOL?'var(--warning)':'var(--text)'}">${lowest.toFixed(1)}</div><div class="stat-sub">mmol/L</div></div>
+      <div class="stat-card"><div class="stat-label">Readings</div><div class="stat-value">${dayGlucose.length}</div><div class="stat-sub">glucose entries</div></div>`;
+  }
+  if (dayMeals.length > 0) {
+    const linkedCount = xrefs.filter(x => x.spike !== null).length;
+    const spikeVals   = xrefs.filter(x=>x.spike).map(x=>x.spike.spikeMmol).filter(v=>v>0);
+    const avgSpike    = spikeVals.length ? spikeVals.reduce((a,b)=>a+b,0)/spikeVals.length : null;
+    html += `<div class="stat-card blue-card"><div class="stat-label">Meals Logged</div><div class="stat-value">${dayMeals.length}</div><div class="stat-sub">${linkedCount} with spike data</div></div>`;
+    if (avgSpike !== null) {
+      html += `<div class="stat-card"><div class="stat-label">Avg Spike</div><div class="stat-value" style="color:${avgSpike>HIGH_SPIKE?'var(--danger)':avgSpike>2?'var(--warning)':'var(--success)'}">${avgSpike.toFixed(1)}</div><div class="stat-sub">mmol/L post-meal</div></div>`;
+    }
+  }
+  el.innerHTML = html;
+}
+
+/* ---- CROSS-REFERENCE SUMMARY PANEL ---- */
+function renderXrefSummary(xrefs, dayGlucose, dayMeals) {
+  const el = document.getElementById('xrefSummary');
+  if (xrefs.length === 0 && dayGlucose.length === 0) {
+    el.innerHTML = `<div style="color:var(--text-muted);font-size:14px;padding:8px 0">Log meals and glucose readings to see cross-reference analysis.</div>`;
+    return;
+  }
+
+  // Find unlinked glucose readings
+  const linkedGlucoseIds = new Set();
+  xrefs.forEach(x => { if (x.before) linkedGlucoseIds.add(x.before.id); if (x.after) linkedGlucoseIds.add(x.after.id); });
+  const unlinked = dayGlucose.filter(g => !linkedGlucoseIds.has(g.id));
+
+  let html = '';
+  if (xrefs.length > 0) {
+    html += `<div style="display:flex;flex-direction:column;gap:10px">`;
+    xrefs.forEach(x => {
+      const { meal, before, after, spike } = x;
+      const hasData = before || after;
+      html += `
+        <div style="background:${hasData?'var(--surface2)':'#fafafa'};border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+            <span style="font-weight:600;font-size:14px">🍽️ ${meal.cat} — ${meal.time}</span>
+            <span style="font-size:13px;color:var(--text-muted)">${meal.food}</span>
+            ${!hasData ? `<span class="xref-tag unlinked">No glucose data linked</span>` : ''}
+            ${spike ? `<span class="spike-badge ${spike.spikeMmol>HIGH_SPIKE?'high':spike.spikeMmol>0&&spike.spikeMmol<=2?'good':''}">⚡ ${spike.spikeMmol>0?'+':''}${spike.spikeMmol} mmol/L spike</span>` : ''}
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px">
+            ${before
+              ? `<div style="background:var(--purple-light);color:var(--purple);padding:6px 12px;border-radius:8px"><strong>Before:</strong> ${before.mmol} mmol/L at ${before.time}</div>`
+              : `<div style="background:var(--surface);border:1px dashed var(--border);padding:6px 12px;border-radius:8px;color:var(--text-light);font-size:12px">No before-meal reading</div>`}
+            ${after
+              ? `<div style="background:var(--accent-light);color:var(--accent);padding:6px 12px;border-radius:8px"><strong>After:</strong> ${after.mmol} mmol/L at ${after.time}</div>`
+              : `<div style="background:var(--surface);border:1px dashed var(--border);padding:6px 12px;border-radius:8px;color:var(--text-light);font-size:12px">No after-meal reading</div>`}
+          </div>
+          ${meal.exercise ? `<div style="margin-top:6px;font-size:12px;color:var(--text-muted)">🏃 ${meal.exercise}</div>` : ''}
+        </div>`;
+    });
+    html += `</div>`;
+  }
+
+  if (unlinked.length > 0) {
+    html += `
+      <div style="margin-top:${xrefs.length?'14px':'0'}">
+        <div style="font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px">Unlinked Glucose Readings</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          ${unlinked.map(g => {
+            const lv = glucoseLevel(parseFloat(g.mmol));
+            return `<div style="background:var(--surface);border:1px solid var(--border);padding:7px 12px;border-radius:8px;font-size:13px;display:flex;align-items:center;gap:7px">
+              <span>${g.time}</span><span style="font-weight:700">${g.mmol} mmol/L</span>
+              <span class="badge ${lv.cls}">${lv.label}</span>
+              <span style="font-size:11px;color:var(--text-light)">${g.timing}</span>
+            </div>`;
+          }).join('')}
+        </div>
+        <div style="font-size:11px;color:var(--text-light);margin-top:6px">These readings are not within 30 min before or 2 hours after any logged meal.</div>
+      </div>`;
+  }
+
+  el.innerHTML = html || `<div style="color:var(--text-muted);font-size:14px;padding:8px 0">No meals logged for cross-referencing today.</div>`;
+}
+
+/* ============================================================
+   CHARTS
+   ============================================================ */
+function renderCharts(dayGlucose, xrefs) {
+  drawTrendChart(dayGlucose);
+  drawSpikeChart(xrefs);
+}
+
+function drawTrendChart(dayGlucose) {
+  const canvas = document.getElementById('trendChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 320, H = 160;
+  canvas.width = W; canvas.height = H; ctx.clearRect(0,0,W,H);
+  const legend = document.getElementById('trendLegend');
+
+  if (dayGlucose.length === 0) {
+    ctx.fillStyle='#a89f94'; ctx.font='13px DM Sans,sans-serif'; ctx.textAlign='center';
+    ctx.fillText('No glucose readings for this day', W/2, H/2); legend.innerHTML=''; return;
+  }
+
+  const pad={top:14,right:16,bottom:28,left:40}, cW=W-pad.left-pad.right, cH=H-pad.top-pad.bottom;
+  const mmols=dayGlucose.map(g=>parseFloat(g.mmol));
+  const minV=Math.max(0,Math.min(...mmols)-2), maxV=Math.max(...mmols)+2;
+  const toX=i=>pad.left+(i/Math.max(dayGlucose.length-1,1))*cW;
+  const toY=v=>pad.top+cH-((v-minV)/(maxV-minV))*cH;
+
+  ctx.fillStyle='rgba(192,57,43,0.07)';  ctx.fillRect(pad.left,pad.top,cW,Math.max(0,toY(HIGH_MMOL)-pad.top));
+  ctx.fillStyle='rgba(45,122,90,0.07)';  ctx.fillRect(pad.left,toY(HIGH_MMOL),cW,Math.max(0,toY(LOW_MMOL)-toY(HIGH_MMOL)));
+  ctx.fillStyle='rgba(192,122,42,0.07)'; ctx.fillRect(pad.left,toY(LOW_MMOL),cW,Math.max(0,(pad.top+cH)-toY(LOW_MMOL)));
+
+  [HIGH_MMOL,LOW_MMOL].forEach(v=>{
+    const y=toY(v); ctx.strokeStyle='rgba(122,112,104,0.25)'; ctx.setLineDash([4,4]); ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(pad.left+cW,y); ctx.stroke(); ctx.setLineDash([]);
+  });
+
+  if (dayGlucose.length>1) {
+    ctx.beginPath(); ctx.moveTo(toX(0),toY(mmols[0]));
+    mmols.forEach((v,i)=>ctx.lineTo(toX(i),toY(v)));
+    ctx.lineTo(toX(dayGlucose.length-1),pad.top+cH); ctx.lineTo(toX(0),pad.top+cH); ctx.closePath();
+    ctx.fillStyle='rgba(192,107,58,0.08)'; ctx.fill();
+  }
+
+  ctx.strokeStyle='#c06b3a'; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.beginPath();
+  dayGlucose.forEach((g,i)=>{ if(i===0) ctx.moveTo(toX(i),toY(parseFloat(g.mmol))); else ctx.lineTo(toX(i),toY(parseFloat(g.mmol))); });
+  ctx.stroke();
+
+  const colors={'badge-high':'#c0392b','badge-low':'#c07a2a','badge-normal':'#2d7a5a'};
+  dayGlucose.forEach((g,i)=>{
+    const v=parseFloat(g.mmol), lv=glucoseLevel(v);
+    ctx.beginPath(); ctx.arc(toX(i),toY(v),4.5,0,Math.PI*2);
+    ctx.fillStyle=colors[lv.cls]; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+  });
+
+  ctx.fillStyle='#a89f94'; ctx.font='11px DM Sans,sans-serif'; ctx.textAlign='right';
+  [minV,(minV+maxV)/2,maxV].forEach(v=>ctx.fillText(v.toFixed(1),pad.left-5,toY(v)+4));
+  ctx.textAlign='center';
+  const step=Math.max(1,Math.floor(dayGlucose.length/5));
+  dayGlucose.forEach((g,i)=>{ if(i%step===0||i===dayGlucose.length-1) ctx.fillText(g.time,toX(i),H-6); });
+
+  legend.innerHTML=`
+    <div class="legend-item"><div class="legend-dot" style="background:#2d7a5a"></div>Normal</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#c0392b"></div>High (&gt;${HIGH_MMOL})</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#c07a2a"></div>Low (&lt;${LOW_MMOL})</div>`;
+}
+
+function drawSpikeChart(xrefs) {
+  const canvas=document.getElementById('spikeChart');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.offsetWidth||320, H=160;
+  canvas.width=W; canvas.height=H; ctx.clearRect(0,0,W,H);
+  const legend=document.getElementById('spikeLegend');
+  const spiked=xrefs.filter(x=>x.before&&x.after);
+
+  if (spiked.length===0) {
+    ctx.fillStyle='#a89f94'; ctx.font='13px DM Sans,sans-serif'; ctx.textAlign='center';
+    ctx.fillText('No before/after meal pairs yet', W/2, H/2); legend.innerHTML=''; return;
+  }
+
+  const pad={top:14,right:16,bottom:30,left:10};
+  const cW=W-pad.left-pad.right, cH=H-pad.top-pad.bottom;
+  const maxV=Math.max(...spiked.map(x=>Math.max(parseFloat(x.before.mmol),parseFloat(x.after.mmol))),5);
+  const barW=Math.min(36,(cW/spiked.length)-10);
+
+  spiked.forEach((x,i)=>{
+    const cx=pad.left+(i+0.5)*(cW/spiked.length);
+    const bMmol=parseFloat(x.before.mmol), aMmol=parseFloat(x.after.mmol);
+    const spike=x.spike.spikeMmol;
+    const bH=(bMmol/maxV)*cH*0.9, aH=(aMmol/maxV)*cH*0.9;
+    const aColor=spike>HIGH_SPIKE?'#c0392b':spike>2?'#c07a2a':'#2d7a5a';
+
+    ctx.fillStyle='#c5b8e8';
+    ctx.beginPath(); ctx.roundRect(cx-barW/2-3,pad.top+cH-bH,barW/2,bH,[3,3,0,0]); ctx.fill();
+    ctx.fillStyle=aColor;
+    ctx.beginPath(); ctx.roundRect(cx+2,pad.top+cH-aH,barW/2,aH,[3,3,0,0]); ctx.fill();
+
+    ctx.fillStyle=spike>2?'#c0392b':'#7a7068'; ctx.font='600 11px DM Sans,sans-serif'; ctx.textAlign='center';
+    ctx.fillText(`${spike>0?'+':''}${spike}`, cx, pad.top+cH-Math.max(bH,aH)-5);
+    ctx.fillStyle='#7a7068'; ctx.font='11px DM Sans,sans-serif';
+    ctx.fillText(x.meal.cat.slice(0,5), cx, H-7);
+  });
+
+  legend.innerHTML=`
+    <div class="legend-item"><div class="legend-dot" style="background:#c5b8e8"></div>Before</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#2d7a5a"></div>After (good)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#c0392b"></div>After (high spike)</div>`;
+}
+
+/* ============================================================
+   INSIGHTS (cross-reference aware)
+   ============================================================ */
+function renderInsights(dayMeals, dayGlucose, xrefs) {
+  const el = document.getElementById('insightList');
+  const insights = generateInsights(dayMeals, dayGlucose, xrefs);
+  if (insights.length === 0) {
+    el.innerHTML = `<div class="insight-item neutral"><span class="insight-icon">📊</span>Add meals and glucose readings to see daily insights.</div>`;
+    return;
+  }
+  el.innerHTML = insights.map(i => `<div class="insight-item ${i.type}"><span class="insight-icon">${i.icon}</span><span>${i.text}</span></div>`).join('');
+}
+
+function generateInsights(dayMeals, dayGlucose, xrefs) {
+  const insights = [];
+  if (dayGlucose.length === 0 && dayMeals.length === 0) return insights;
+
+  const mmols     = dayGlucose.map(g => parseFloat(g.mmol));
+  const spikedX   = xrefs.filter(x => x.spike !== null);
+  const spikeVals = spikedX.map(x => x.spike.spikeMmol).filter(v => v > 0);
+  const avgSpike  = spikeVals.length ? spikeVals.reduce((a,b)=>a+b,0)/spikeVals.length : null;
+
+  if (dayMeals.length > 0 && mmols.length === 0)
+    insights.push({ type:'info', icon:'💉', text:'Meals logged but no glucose readings yet. Add readings to enable cross-reference analysis.' });
+  if (mmols.length > 0 && dayMeals.length === 0)
+    insights.push({ type:'info', icon:'🍽️', text:'Glucose readings logged but no meals recorded. Add meals to enable spike and meal-response analysis.' });
+  if (mmols.length === 0) return insights;
+
+  const avg       = mmols.reduce((a,b)=>a+b,0)/mmols.length;
+  const range     = Math.max(...mmols)-Math.min(...mmols);
+  const highCount = mmols.filter(v=>v>HIGH_MMOL).length;
+  const lowCount  = mmols.filter(v=>v<LOW_MMOL).length;
+
+  if (mmols.length < 3)
+    insights.push({ type:'neutral', icon:'📊', text:'Limited glucose readings today — insights may be less accurate. Log before and after each main meal for full analysis.' });
+
+  if (avg <= TARGET_MMOL)
+    insights.push({ type:'positive', icon:'✅', text:`Average glucose of ${avg.toFixed(1)} mmol/L was within a healthy target range. Well done!` });
+  else if (avg <= 8.0)
+    insights.push({ type:'neutral', icon:'📈', text:`Average glucose of ${avg.toFixed(1)} mmol/L was moderately elevated. Consider reviewing meal composition.` });
+  else
+    insights.push({ type:'caution', icon:'⚠️', text:`Average glucose of ${avg.toFixed(1)} mmol/L was notably elevated. Consider speaking with your healthcare provider.` });
+
+  if (range < 3.0 && mmols.length >= 3)
+    insights.push({ type:'positive', icon:'🎯', text:'Excellent glucose stability today — low variability across all readings.' });
+  else if (range > 6.0)
+    insights.push({ type:'caution', icon:'📉', text:`Wide glucose range of ${range.toFixed(1)} mmol/L. High variability may affect energy and wellbeing.` });
+
+  if (highCount > 0) insights.push({ type:'caution', icon:'🔴', text:`${highCount} reading${highCount>1?'s were':' was'} above ${HIGH_MMOL} mmol/L. Review meals associated with high readings.` });
+  if (lowCount  > 0) insights.push({ type:'caution', icon:'🟡', text:`${lowCount} low reading${lowCount>1?'s':''} below ${LOW_MMOL} mmol/L. Monitor for hypoglycaemia.` });
+  if (highCount === 0 && lowCount === 0)
+    insights.push({ type:'positive', icon:'🌿', text:'All glucose readings were within normal range today.' });
+
+  if (avgSpike !== null) {
+    if (avgSpike <= 2.0)
+      insights.push({ type:'positive', icon:'🍽️', text:`Post-meal spikes averaged ${avgSpike.toFixed(1)} mmol/L — healthy meal responses across all linked meals.` });
+    else if (avgSpike <= HIGH_SPIKE)
+      insights.push({ type:'neutral', icon:'⚡', text:`Post-meal spikes averaged ${avgSpike.toFixed(1)} mmol/L — mildly elevated. Lower-GI food options may help.` });
+    else
+      insights.push({ type:'caution', icon:'⚡', text:`Post-meal spikes averaged ${avgSpike.toFixed(1)} mmol/L — notably elevated. Review which meals caused the highest rises.` });
+
+    const worst = spikedX.filter(x=>x.spike.spikeMmol>0).sort((a,b)=>b.spike.spikeMmol-a.spike.spikeMmol)[0];
+    if (worst && worst.spike.spikeMmol > 2.5)
+      insights.push({ type:'info', icon:'🔍', text:`Highest spike (+${worst.spike.spikeMmol} mmol/L) was cross-referenced to ${worst.meal.cat} (${worst.meal.food.split(',')[0]}). Consider reviewing this meal's composition.` });
+  }
+
+  const unlinkedMeals = xrefs.filter(x=>!x.before&&!x.after).length;
+  if (unlinkedMeals > 0)
+    insights.push({ type:'neutral', icon:'🔗', text:`${unlinkedMeals} meal${unlinkedMeals>1?'s have':' has'} no glucose readings linked. Add readings within 30 min before and 2 hours after meals for full analysis.` });
+
+  const exerciseMeals = dayMeals.filter(m=>m.exercise);
+  if (exerciseMeals.length > 0) {
+    const exSpikes   = spikedX.filter(x=>x.meal.exercise);
+    const noExSpikes = spikedX.filter(x=>!x.meal.exercise);
+    if (exSpikes.length > 0 && noExSpikes.length > 0) {
+      const exAvg   = exSpikes.filter(x=>x.spike.spikeMmol>0).map(x=>x.spike.spikeMmol);
+      const noExAvg = noExSpikes.filter(x=>x.spike.spikeMmol>0).map(x=>x.spike.spikeMmol);
+      if (exAvg.length > 0 && noExAvg.length > 0) {
+        const ea = exAvg.reduce((a,b)=>a+b,0)/exAvg.length;
+        const na = noExAvg.reduce((a,b)=>a+b,0)/noExAvg.length;
+        if (ea < na) insights.push({ type:'positive', icon:'🏃', text:`Meals with exercise had lower post-meal spikes (avg ${ea.toFixed(1)} vs ${na.toFixed(1)} mmol/L). Exercise appears beneficial for your glucose response.` });
+      }
+    } else {
+      insights.push({ type:'positive', icon:'🏃', text:`Exercise logged today (${exerciseMeals[0].exercise}). Physical activity supports better glucose control.` });
+    }
+  }
+
+  return insights;
+}
+
+/* ============================================================
+   PERFORMANCE
+   ============================================================ */
+function renderPerformance(dayMeals, dayGlucose, xrefs) {
+  const el = document.getElementById('performanceGrid');
+  if (dayGlucose.length === 0 && dayMeals.length === 0) {
+    el.innerHTML = '<div style="color:var(--text-muted);font-size:14px">No data for this day.</div>'; return;
+  }
+
+  const mmols     = dayGlucose.map(g => parseFloat(g.mmol));
+  const avg       = mmols.length ? mmols.reduce((a,b)=>a+b,0)/mmols.length : null;
+  const range     = mmols.length ? Math.max(...mmols)-Math.min(...mmols) : null;
+  const spikeVals = xrefs.filter(x=>x.spike).map(x=>x.spike.spikeMmol).filter(v=>v>0);
+  const avgSpike  = spikeVals.length ? spikeVals.reduce((a,b)=>a+b,0)/spikeVals.length : null;
+  const hasEx     = dayMeals.some(m=>m.exercise);
+  const coverage  = xrefs.length ? Math.round((xrefs.filter(x=>x.before||x.after).length/xrefs.length)*100) : null;
+
+  const perfColor = s => s>=75?'#2d7a5a':s>=50?'#c07a2a':'#c0392b';
+  const avgScore       = avg       !== null ? Math.max(0,Math.min(100,Math.round(100-Math.abs(avg-TARGET_MMOL)*8))) : null;
+  const stabilityScore = range     !== null ? Math.max(0,Math.min(100,Math.round(100-(range/10)*100))) : null;
+  const spikeScore     = avgSpike  !== null ? Math.max(0,Math.min(100,Math.round(100-(avgSpike/5)*100))) : null;
+
+  let html='';
+  if (avgScore      !== null) html+=`<div class="perf-item"><div class="perf-label">Average Glucose</div><div class="perf-value">${avg.toFixed(1)} mmol/L</div><div class="perf-bar-wrap"><div class="perf-bar" style="width:${avgScore}%;background:${perfColor(avgScore)}"></div></div></div>`;
+  if (stabilityScore!== null) html+=`<div class="perf-item"><div class="perf-label">Glucose Stability</div><div class="perf-value">${stabilityScore>=75?'Stable':stabilityScore>=50?'Moderate':'Variable'}</div><div class="perf-bar-wrap"><div class="perf-bar" style="width:${stabilityScore}%;background:${perfColor(stabilityScore)}"></div></div></div>`;
+  if (spikeScore    !== null) html+=`<div class="perf-item"><div class="perf-label">Post-Meal Response</div><div class="perf-value">${spikeScore>=75?'Excellent':spikeScore>=50?'Moderate':'Elevated'}</div><div class="perf-bar-wrap"><div class="perf-bar" style="width:${spikeScore}%;background:${perfColor(spikeScore)}"></div></div></div>`;
+  if (coverage      !== null) html+=`<div class="perf-item"><div class="perf-label">Data Coverage</div><div class="perf-value">${coverage}% meals linked</div><div class="perf-bar-wrap"><div class="perf-bar" style="width:${coverage}%;background:${perfColor(coverage)}"></div></div></div>`;
+  html+=`<div class="perf-item"><div class="perf-label">Exercise Today</div><div class="perf-value" style="color:${hasEx?'var(--success)':'var(--text-muted)'}">${hasEx?'✓ Logged':'— Not logged'}</div></div>`;
+  if (avg!==null) {
+    const parts=[];
+    if (mmols.length<3)    parts.push('Limited readings — summary has reduced accuracy.');
+    if (avg<=TARGET_MMOL)  parts.push('Average glucose was excellent.');
+    else if (avg<=8)       parts.push('Average glucose was mildly elevated.');
+    else                   parts.push('Average glucose was significantly elevated.');
+    if (range<3)           parts.push('Glucose was impressively stable.');
+    else if (range>6)      parts.push('Considerable glucose fluctuation was observed.');
+    if (avgSpike!==null)   parts.push(avgSpike<=2?'Meal responses were healthy and well-controlled.':'Some elevated post-meal spikes were observed.');
+    if (xrefs.length>0) { const u=xrefs.filter(x=>!x.before&&!x.after).length; if(u>0) parts.push(`${u} meal${u>1?'s':''} not cross-referenced — log readings near meal times for full insight.`); }
+    if (hasEx)             parts.push('Physical activity was recorded.');
+    html+=`<div class="perf-item" style="grid-column:1/-1"><div class="perf-label">Overall Day Assessment</div><div class="perf-value" style="font-size:14px;font-weight:400;font-family:var(--font-body);margin-top:4px">${parts.join(' ')}</div></div>`;
+  }
+  el.innerHTML = html;
+}
+
+/* ============================================================
+   LOG VIEW — combined chronological timeline per day
+   ============================================================ */
+function renderLog() {
+  const filterDate = document.getElementById('filterDate').value;
+  const el = document.getElementById('logContainer');
+
+  const allDates = [...new Set([...meals.map(m=>m.date),...glucoses.map(g=>g.date)])].sort((a,b)=>b.localeCompare(a));
+  const dates    = filterDate ? [filterDate] : allDates;
+
+  if (dates.length === 0 || (filterDate && meals.filter(m=>m.date===filterDate).length===0 && glucoses.filter(g=>g.date===filterDate).length===0)) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><h3>No entries found</h3><p>${filterDate?'No data on this date.':'Add meals and glucose readings to see them here.'}</p></div>`;
+    return;
+  }
+
+  el.innerHTML = dates.map(date => {
+    const dayMeals   = meals.filter(m=>m.date===date).sort((a,b)=>a.time.localeCompare(b.time));
+    const dayGlucose = glucoses.filter(g=>g.date===date).sort((a,b)=>a.time.localeCompare(b.time));
+    if (dayMeals.length===0 && dayGlucose.length===0) return '';
+    const xrefs = getDayCrossRef(date);
+
+    const allItems = [
+      ...dayMeals.map(m=>({type:'meal',    time:m.time, data:m})),
+      ...dayGlucose.map(g=>({type:'glucose', time:g.time, data:g}))
+    ].sort((a,b)=>a.time.localeCompare(b.time));
+
+    return `
+      <div class="log-section">
+        <div class="log-day-header">
+          ${date===today()?'🟢 Today — ':''}${formatDate(date)} &nbsp;·&nbsp; ${date}
+          <span style="margin-left:auto;font-size:11px;font-weight:400;color:var(--text-light)">${dayMeals.length} meal${dayMeals.length!==1?'s':''} · ${dayGlucose.length} reading${dayGlucose.length!==1?'s':''}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${allItems.map(item => item.type==='meal' ? renderMealLogCard(item.data, xrefs) : renderGlucoseLogCard(item.data, xrefs, dayMeals)).join('')}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderMealLogCard(meal, xrefs) {
+  const xref=xrefs.find(x=>x.meal.id===meal.id);
+  const spike=xref?.spike, before=xref?.before, after=xref?.after;
+  const linked=before||after;
+  return `
+    <div class="meal-log-card">
+      <div class="log-card-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="log-card-time">${meal.time}</span>
+          <span style="font-size:13px;font-weight:600;color:var(--blue)">🍽️ ${meal.cat}</span>
+          ${linked?`<span class="xref-tag">🔗 Linked</span>`:`<span class="xref-tag unlinked">No link</span>`}
+          ${spike?`<span class="spike-badge ${spike.spikeMmol>HIGH_SPIKE?'high':spike.spikeMmol>0&&spike.spikeMmol<=2?'good':''}">⚡ ${spike.spikeMmol>0?'+':''}${spike.spikeMmol} mmol/L</span>`:''}
+        </div>
+      </div>
+      <div style="font-size:14px;font-weight:500">${meal.food}</div>
+      ${meal.exercise?`<div style="font-size:12px;color:var(--text-muted);margin-top:3px">🏃 ${meal.exercise}</div>`:''}
+      ${meal.notes?`<div style="font-size:12px;color:var(--text-muted);margin-top:2px">📝 ${meal.notes}</div>`:''}
+      ${linked?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        ${before?`<div style="background:var(--purple-light);color:var(--purple);padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600">Before: ${before.mmol} mmol/L @ ${before.time}</div>`:''}
+        ${after ?`<div style="background:var(--accent-light);color:var(--accent);padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600">After: ${after.mmol} mmol/L @ ${after.time}</div>`:''}
+      </div>`:''}
+      <div class="log-card-actions">
+        <button class="btn btn-secondary btn-sm btn-icon" onclick="editMeal('${meal.id}')" title="Edit">✏️</button>
+        <button class="btn btn-danger btn-sm btn-icon"    onclick="deleteMeal('${meal.id}')" title="Delete">🗑</button>
+      </div>
+    </div>`;
+}
+
+function renderGlucoseLogCard(glucose, xrefs, dayMeals) {
+  const mmol=parseFloat(glucose.mmol), level=glucoseLevel(mmol);
+  const {meal,relation}=findMealForGlucose(glucose, dayMeals);
+  const timingColors={'before':'badge-before','after':'badge-after','fasting':'badge-fasting'};
+  const fastingBadge=`<span class="badge" style="background:var(--blue-light);color:var(--blue)">Fasting</span>`;
+  return `
+    <div class="glucose-log-card">
+      <div class="log-card-header">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="log-card-time">${glucose.time}</span>
+          <span style="font-family:'DM Serif Display',serif;font-size:20px">${glucose.mmol}</span>
+          <span style="font-size:13px;color:var(--text-muted)">${glucose.mgdl} mg/dL</span>
+          <span class="badge ${level.cls}">${level.label}</span>
+          ${glucose.timing==='fasting'?fastingBadge:`<span class="badge ${glucose.timing==='before'?'badge-before':'badge-after'}">${glucose.timing==='before'?'⬆ Before':'⬇ After'}</span>`}
+          ${meal?`<span class="xref-tag">🔗 ${relation} ${meal.cat}</span>`:`<span class="xref-tag unlinked">No meal linked</span>`}
+        </div>
+      </div>
+      ${glucose.notes?`<div style="font-size:13px;color:var(--text-muted);margin-top:4px">📝 ${glucose.notes}</div>`:''}
+      <div class="log-card-actions">
+        <button class="btn btn-secondary btn-sm btn-icon" onclick="editGlucose('${glucose.id}')" title="Edit">✏️</button>
+        <button class="btn btn-danger btn-sm btn-icon"    onclick="deleteGlucose('${glucose.id}')" title="Delete">🗑</button>
+      </div>
+    </div>`;
+}
+
+function clearLogFilter() { document.getElementById('filterDate').value=''; renderLog(); }
+
+/* ============================================================
+   EXPORT CSV
+   ============================================================ */
+function exportCSV() {
+  const rows=['Type,Date,Time,Category/mmol,Food/mgdl,Exercise/Timing,Notes,Spike mmol/L'];
+  meals.forEach(m=>{
+    const xref=getDayCrossRef(m.date).find(x=>x.meal.id===m.id);
+    rows.push(['Meal',m.date,m.time,m.cat,`"${m.food}"`,`"${m.exercise}"`,`"${m.notes}"`,xref?.spike?xref.spike.spikeMmol:''].join(','));
+  });
+  glucoses.forEach(g=>{
+    rows.push(['Glucose',g.date,g.time,g.mmol,g.mgdl,g.timing,`"${g.notes}"`, ''].join(','));
+  });
+  const blob=new Blob([rows.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`glucotrack_${today()}.csv`; a.click();
+}
+
+/* ============================================================
+   EXPORT PDF
+   ============================================================ */
+function exportPDF() {
+  const filterDate=document.getElementById('filterDate').value;
+  const allDates=[...new Set([...meals.map(m=>m.date),...glucoses.map(g=>g.date)])].sort((a,b)=>b.localeCompare(a));
+  const dates=filterDate?[filterDate]:allDates;
+  if (dates.length===0) { alert('No entries to export.'); return; }
+
+  const win=window.open('','_blank');
+  const bodyRows=dates.map(date=>{
+    const dayMeals  =meals.filter(m=>m.date===date).sort((a,b)=>a.time.localeCompare(b.time));
+    const dayGlucose=glucoses.filter(g=>g.date===date).sort((a,b)=>a.time.localeCompare(b.time));
+    const xrefs     =getDayCrossRef(date);
+    const mmols     =dayGlucose.map(g=>parseFloat(g.mmol));
+    const avg       =mmols.length?(mmols.reduce((a,b)=>a+b,0)/mmols.length).toFixed(1):'—';
+    const spikeVals =xrefs.filter(x=>x.spike).map(x=>x.spike.spikeMmol).filter(v=>v>0);
+    const avgSpike  =spikeVals.length?(spikeVals.reduce((a,b)=>a+b,0)/spikeVals.length).toFixed(1):'—';
+    const a1c       =mmols.length?estimateA1C(mmolToMgdl(avg)).a1c:'—';
+
+    const mRows=dayMeals.map(m=>{
+      const xref=xrefs.find(x=>x.meal.id===m.id), sp=xref?.spike;
+      return `<tr style="background:#f0f7fb"><td>${m.time}</td><td><b>🍽️ ${m.cat}</b></td><td>${m.food}</td><td>${m.exercise||'—'}</td><td>${xref?.before?xref.before.mmol+' mmol/L':'—'}</td><td>${xref?.after?xref.after.mmol+' mmol/L':'—'}</td><td>${sp?`<b>+${sp.spikeMmol}</b>`:'—'}</td><td>${m.notes||'—'}</td></tr>`;
+    }).join('');
+    const gRows=dayGlucose.map(g=>{
+      const lv=glucoseLevel(parseFloat(g.mmol));
+      const c={'badge-high':'#c0392b','badge-low':'#c07a2a','badge-normal':'#2d7a5a'};
+      return `<tr><td>${g.time}</td><td>🩸 Reading</td><td colspan="2" style="color:${c[lv.cls]};font-weight:600">${g.mmol} mmol/L (${g.mgdl} mg/dL) — ${lv.label}</td><td colspan="2">${g.timing}</td><td>—</td><td>${g.notes||'—'}</td></tr>`;
+    }).join('');
+
+    return `<h2>${formatDate(date)} <span style="font-size:12px;color:#888;font-weight:400">${dayMeals.length} meals · ${dayGlucose.length} readings · Avg: ${avg} mmol/L · Est A1c: ${a1c}% · Avg spike: ${avgSpike}</span></h2>
+    <table><thead><tr><th>Time</th><th>Type</th><th>Food / Value</th><th>Exercise</th><th>Before</th><th>After</th><th>Spike</th><th>Notes</th></tr></thead><tbody>${mRows}${gRows}</tbody></table>`;
+  }).join('');
+
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>GlucoTrack Export</title>
+  <style>body{font-family:Arial,sans-serif;color:#1a1714;padding:28px;font-size:12px}h1{font-size:20px;color:#c06b3a;margin-bottom:3px}.sub{color:#888;font-size:11px;margin-bottom:20px}h2{font-size:14px;color:#2a4060;border-bottom:1px solid #d0e6f3;padding-bottom:4px;margin:20px 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:12px}th{background:#eaf4fb;text-align:left;padding:6px 8px;font-size:10px;text-transform:uppercase;letter-spacing:0.4px;color:#5a6a7a;border-bottom:2px solid #d0e6f3}td{padding:6px 8px;border-bottom:1px solid #edf2f6;vertical-align:top}.disc{margin-top:24px;font-size:10px;color:#aaa;border-top:1px solid #eee;padding-top:10px}</style>
+  </head><body>
+  <h1>🩸 GlucoTrack — Personal Glucose Log</h1>
+  <div class="sub">by Plainly Works &nbsp;·&nbsp; Exported ${new Date().toLocaleString()}</div>
+  ${bodyRows}
+  <div class="disc">⚕️ This app is for personal tracking only and does not replace professional medical advice.</div>
+  <script>window.onload=()=>window.print()<\/script></body></html>`);
+  win.document.close();
+}
+
+/* ============================================================
+   CLEAR / RESET
+   ============================================================ */
+function confirmClearAll() {
+  if (!confirm('⚠️ Delete ALL entries? This cannot be undone.')) return;
+  meals=[]; glucoses=[]; saveData(); renderAll(); showToast('All entries cleared.');
+}
+
+function confirmResetAll() {
+  if (!confirm('⚠️ RESET EVERYTHING?\n\nThis will permanently delete ALL data and reset the app to a clean slate. This cannot be undone.')) return;
+  meals=[]; glucoses=[];
+  localStorage.removeItem(MEAL_KEY);
+  localStorage.removeItem(GLUCOSE_KEY);
+  document.getElementById('filterDate').value='';
+  document.getElementById('dashDate').value=today();
+  renderAll();
+  showToast('✓ App reset. Start fresh!');
+}
+
+/* ============================================================
+   SAMPLE DATA
+   ============================================================ */
+function loadSampleData() {
+  const t=today();
+  const md=n=>{ const d=new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+
+  meals=[
+    {id:'sm0',date:t,         time:'07:30',cat:'Breakfast',food:'Oats with blueberries and flaxseed',exercise:'',          notes:'Woke well-rested',createdAt:Date.now()-20},
+    {id:'sm1',date:t,         time:'12:30',cat:'Lunch',    food:'Grilled chicken salad with olive oil',exercise:'20 min walk',notes:'',              createdAt:Date.now()-19},
+    {id:'sm2',date:t,         time:'18:30',cat:'Dinner',   food:'Salmon with roasted veg and brown rice',exercise:'45 min run',notes:'',             createdAt:Date.now()-18},
+    {id:'sm3',date:md(-1),    time:'07:45',cat:'Breakfast',food:'Whole wheat toast with avocado and eggs',exercise:'',     notes:'',                  createdAt:Date.now()-17},
+    {id:'sm4',date:md(-1),    time:'13:00',cat:'Lunch',    food:'Lentil soup with sourdough',exercise:'',                  notes:'',                  createdAt:Date.now()-16},
+    {id:'sm5',date:md(-1),    time:'19:00',cat:'Dinner',   food:'Chicken stir-fry with vegetables',exercise:'30 min yoga', notes:'',                  createdAt:Date.now()-15},
+    {id:'sm6',date:md(-2),    time:'08:00',cat:'Breakfast',food:'Greek yogurt with berries',exercise:'',                   notes:'Fasting ended',    createdAt:Date.now()-14},
+    {id:'sm7',date:md(-2),    time:'12:00',cat:'Lunch',    food:'Tuna salad wrap, no bread',exercise:'60 min cycle',       notes:'',                  createdAt:Date.now()-13},
+    {id:'sm8',date:md(-2),    time:'19:30',cat:'Dinner',   food:'Beef stew with barley',exercise:'',                       notes:'',                  createdAt:Date.now()-12},
+  ];
+
+  glucoses=[
+    // Today
+    {id:'sg0',date:t,     time:'07:15',mmol:'5.8',mgdl:mmolToMgdl(5.8), timing:'before',notes:'Fasting wake-up',createdAt:Date.now()-11},
+    {id:'sg1',date:t,     time:'09:00',mmol:'8.1',mgdl:mmolToMgdl(8.1), timing:'after', notes:'',               createdAt:Date.now()-10},
+    {id:'sg2',date:t,     time:'12:15',mmol:'5.5',mgdl:mmolToMgdl(5.5), timing:'before',notes:'',               createdAt:Date.now()-9},
+    {id:'sg3',date:t,     time:'14:30',mmol:'7.2',mgdl:mmolToMgdl(7.2), timing:'after', notes:'',               createdAt:Date.now()-8},
+    {id:'sg4',date:t,     time:'18:20',mmol:'5.9',mgdl:mmolToMgdl(5.9), timing:'before',notes:'',               createdAt:Date.now()-7},
+    {id:'sg5',date:t,     time:'20:30',mmol:'8.8',mgdl:mmolToMgdl(8.8), timing:'after', notes:'Rice portion was large',createdAt:Date.now()-6},
+    // Yesterday
+    {id:'sg6', date:md(-1),time:'07:30',mmol:'6.1',mgdl:mmolToMgdl(6.1),timing:'before',notes:'',               createdAt:Date.now()-5},
+    {id:'sg7', date:md(-1),time:'09:15',mmol:'9.3',mgdl:mmolToMgdl(9.3),timing:'after', notes:'Toast spiked higher',createdAt:Date.now()-4},
+    {id:'sg8', date:md(-1),time:'12:45',mmol:'5.4',mgdl:mmolToMgdl(5.4),timing:'before',notes:'',               createdAt:Date.now()-3},
+    {id:'sg9', date:md(-1),time:'14:45',mmol:'7.6',mgdl:mmolToMgdl(7.6),timing:'after', notes:'',               createdAt:Date.now()-2},
+    {id:'sg10',date:md(-1),time:'18:45',mmol:'5.7',mgdl:mmolToMgdl(5.7),timing:'before',notes:'',               createdAt:Date.now()-1},
+    {id:'sg11',date:md(-1),time:'21:00',mmol:'7.9',mgdl:mmolToMgdl(7.9),timing:'after', notes:'',               createdAt:Date.now()},
+    // Day before
+    {id:'sg12',date:md(-2),time:'07:50',mmol:'5.2',mgdl:mmolToMgdl(5.2),timing:'before',notes:'Fasting',        createdAt:Date.now()},
+    {id:'sg13',date:md(-2),time:'09:30',mmol:'7.1',mgdl:mmolToMgdl(7.1),timing:'after', notes:'',               createdAt:Date.now()},
+    {id:'sg14',date:md(-2),time:'11:45',mmol:'4.8',mgdl:mmolToMgdl(4.8),timing:'before',notes:'',               createdAt:Date.now()},
+    {id:'sg15',date:md(-2),time:'13:30',mmol:'6.4',mgdl:mmolToMgdl(6.4),timing:'after', notes:'Post-cycle low spike',createdAt:Date.now()},
+    {id:'sg16',date:md(-2),time:'19:20',mmol:'5.6',mgdl:mmolToMgdl(5.6),timing:'before',notes:'',               createdAt:Date.now()},
+    {id:'sg17',date:md(-2),time:'21:30',mmol:'9.4',mgdl:mmolToMgdl(9.4),timing:'after', notes:'Barley stew notable spike',createdAt:Date.now()},
+  ];
+
+  saveData();
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function renderAll() { renderDashboard(); renderLog(); }
+
+function init() {
+  loadData();
+  if (meals.length === 0 && glucoses.length === 0) loadSampleData();
+
+  document.getElementById('mDate').value    = today();
+  document.getElementById('mTime').value    = nowTime();
+  document.getElementById('gDate').value    = today();
+  document.getElementById('gTime').value    = nowTime();
+  document.getElementById('dashDate').value = today();
+
+  renderAll();
+
+  ['editMealModal','editGlucoseModal'].forEach(id => {
+    document.getElementById(id).addEventListener('click', e => { if (e.target.id===id) closeModal(id); });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
